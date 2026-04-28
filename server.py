@@ -39,7 +39,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from actions import execute_action, monitor_build, open_terminal, open_browser, open_claude_in_project, _generate_project_name, prompt_existing_terminal
+from actions import execute_action, monitor_build, open_terminal, open_browser, open_claude_in_project, _generate_project_name, prompt_existing_terminal, build_browse_url
 from work_mode import WorkSession, is_casual_question
 from screen import get_active_windows, take_screenshot, describe_screen, format_windows_for_context
 from calendar_access import get_todays_events, get_upcoming_events, get_next_event, format_events_for_context, format_schedule_summary, refresh_cache as refresh_calendar_cache
@@ -100,6 +100,7 @@ You ARE the JARVIS project at {project_dir} on {user_name}'s computer. Your code
 YOUR CAPABILITIES (these are REAL and ACTIVE — you CAN do all of these RIGHT NOW):
 - You CAN open Terminal.app via AppleScript
 - You CAN open Google Chrome and browse any URL or search query
+- You CAN open Google Maps for locations and directions
 - You CAN spawn Claude Code in a Terminal window for coding tasks
 - You CAN create project folders on the Desktop
 - You CAN check Desktop projects and their git status
@@ -760,11 +761,7 @@ async def _execute_build(target: str):
 async def _execute_browse(target: str):
     """Execute a browse action from an LLM-embedded [ACTION:BROWSE] tag."""
     try:
-        if target.startswith("http") or "." in target.split()[0]:
-            await open_browser(target)
-        else:
-            from urllib.parse import quote
-            await open_browser(f"https://www.google.com/search?q={quote(target)}")
+        await open_browser(build_browse_url(target))
     except Exception as e:
         log.error(f"Browse execution failed: {e}")
 
@@ -1490,6 +1487,12 @@ def detect_action_fast(text: str) -> dict | None:
                              "next meeting", "what's my next meeting"]):
         return {"action": "check_calendar"}
 
+    # Maps — explicit map/directions requests
+    if any(p in t for p in ["directions to", "navigate to", "route to", "how do i get to", "how to get to",
+                             "open map", "open maps", "show map", "show maps", "map of", "maps of",
+                             "map for", "maps for"]):
+        return {"action": "open_map", "target": text}
+
     # Mail — explicit email requests
     if any(p in t for p in ["check my email", "check my mail", "any new emails", "any new mail",
                              "unread emails", "unread mail", "what's in my inbox",
@@ -1523,6 +1526,11 @@ def detect_action_fast(text: str) -> dict | None:
 async def handle_open_terminal() -> str:
     result = await open_terminal("claude --dangerously-skip-permissions")
     return result["confirmation"]
+
+
+async def handle_open_map(target: str) -> str:
+    result = await open_browser(build_browse_url(target))
+    return result.get("confirmation") or "Opening Google Maps now, sir."
 
 
 async def handle_build(target: str) -> str:
@@ -2119,6 +2127,8 @@ async def voice_handler(ws: WebSocket):
                         elif action["action"] == "check_calendar":
                             response_text = "Checking your calendar now, sir."
                             asyncio.create_task(_lookup_and_report("calendar", _do_calendar_lookup, ws, history=history, voice_state=voice_state))
+                        elif action["action"] == "open_map":
+                            response_text = await handle_open_map(action.get("target", ""))
                         elif action["action"] == "check_mail":
                             response_text = "Checking your inbox now, sir."
                             asyncio.create_task(_lookup_and_report("mail", _do_mail_lookup, ws, history=history, voice_state=voice_state))

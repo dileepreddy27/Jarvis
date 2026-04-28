@@ -118,7 +118,7 @@ function buildPanelHTML(): string {
           <h3>Connection Status</h3>
           <div class="status-grid">
             <div class="status-row"><span class="status-dot" id="status-claude-cli"></span><span>Claude Code CLI</span></div>
-            <div class="status-row"><span class="status-dot" id="status-calendar"></span><span>Apple Calendar</span></div>
+            <div class="status-row"><span class="status-dot" id="status-calendar"></span><span>Calendar</span></div>
             <div class="status-row"><span class="status-dot" id="status-mail"></span><span>Apple Mail</span></div>
             <div class="status-row"><span class="status-dot" id="status-notes"></span><span>Apple Notes</span></div>
             <div class="status-row"><span class="status-dot" id="status-server"></span><span>Server</span><span class="status-detail" id="status-server-detail"></span></div>
@@ -205,18 +205,31 @@ async function loadStatus() {
   try {
     const status = await apiGet<StatusResponse>("/api/settings/status");
 
-    setDotStatus("status-claude-cli", status.claude_code_installed ? "green" : "red");
-    setDotStatus("status-calendar", status.calendar_accessible ? "green" : "red");
+    setDotStatus(
+      "status-claude-cli",
+      status.claude_code_installed ? "green" : "red",
+    );
+    setDotStatus(
+      "status-calendar",
+      status.calendar_accessible ? "green" : "red",
+    );
     setDotStatus("status-mail", status.mail_accessible ? "green" : "red");
     setDotStatus("status-notes", status.notes_accessible ? "green" : "red");
     setDotStatus("status-server", "green");
 
     const serverDetail = document.getElementById("status-server-detail");
-    if (serverDetail) serverDetail.textContent = `port ${status.server_port} | up ${formatUptime(status.uptime_seconds)}`;
+    if (serverDetail)
+      serverDetail.textContent = `port ${status.server_port} | up ${formatUptime(status.uptime_seconds)}`;
 
     // API key status dots
-    setDotStatus("status-anthropic", status.env_keys_set.anthropic ? "green" : "red");
-    setDotStatus("status-fish", status.env_keys_set.fish_audio ? "green" : "red");
+    setDotStatus(
+      "status-anthropic",
+      status.env_keys_set.anthropic ? "green" : "red",
+    );
+    setDotStatus(
+      "status-fish",
+      status.env_keys_set.fish_audio ? "green" : "red",
+    );
 
     // System info
     const memEl = document.getElementById("sysinfo-memory");
@@ -238,10 +251,18 @@ async function loadStatus() {
 
 async function loadPreferences() {
   try {
-    const prefs = await apiGet<PreferencesResponse>("/api/settings/preferences");
-    const nameEl = document.getElementById("input-user-name") as HTMLInputElement;
-    const honEl = document.getElementById("input-honorific") as HTMLSelectElement;
-    const calEl = document.getElementById("input-calendar-accounts") as HTMLTextAreaElement;
+    const prefs = await apiGet<PreferencesResponse>(
+      "/api/settings/preferences",
+    );
+    const nameEl = document.getElementById(
+      "input-user-name",
+    ) as HTMLInputElement;
+    const honEl = document.getElementById(
+      "input-honorific",
+    ) as HTMLSelectElement;
+    const calEl = document.getElementById(
+      "input-calendar-accounts",
+    ) as HTMLTextAreaElement;
     if (nameEl) nameEl.value = prefs.user_name || "";
     if (honEl) honEl.value = prefs.honorific || "sir";
     if (calEl) calEl.value = prefs.calendar_accounts || "auto";
@@ -252,66 +273,119 @@ async function loadPreferences() {
 
 function wireEvents() {
   // Close
-  document.getElementById("settings-close")?.addEventListener("click", closeSettings);
-  document.getElementById("settings-backdrop")?.addEventListener("click", closeSettings);
+  document
+    .getElementById("settings-close")
+    ?.addEventListener("click", closeSettings);
+  document
+    .getElementById("settings-backdrop")
+    ?.addEventListener("click", closeSettings);
 
   // Save keys
-  document.getElementById("btn-save-keys")?.addEventListener("click", async () => {
-    const anthropicKey = (document.getElementById("input-anthropic-key") as HTMLInputElement).value.trim();
-    const fishKey = (document.getElementById("input-fish-key") as HTMLInputElement).value.trim();
+  document
+    .getElementById("btn-save-keys")
+    ?.addEventListener("click", async () => {
+      const anthropicKey = (
+        document.getElementById("input-anthropic-key") as HTMLInputElement
+      ).value.trim();
+      const fishKey = (
+        document.getElementById("input-fish-key") as HTMLInputElement
+      ).value.trim();
 
-    if (anthropicKey) {
-      await apiPost("/api/settings/keys", { key_name: "ANTHROPIC_API_KEY", key_value: anthropicKey });
-    }
-    if (fishKey) {
-      await apiPost("/api/settings/keys", { key_name: "FISH_API_KEY", key_value: fishKey });
-    }
-    await loadStatus();
-  });
+      if (anthropicKey) {
+        await apiPost("/api/settings/keys", {
+          key_name: "ANTHROPIC_API_KEY",
+          key_value: anthropicKey,
+        });
+      }
+      if (fishKey) {
+        await apiPost("/api/settings/keys", {
+          key_name: "FISH_API_KEY",
+          key_value: fishKey,
+        });
+      }
+      await loadStatus();
+    });
 
   // Save voice ID
-  document.getElementById("btn-save-voice-id")?.addEventListener("click", async () => {
-    const voiceId = (document.getElementById("input-fish-voice-id") as HTMLInputElement).value.trim();
-    if (voiceId) {
-      await apiPost("/api/settings/keys", { key_name: "FISH_VOICE_ID", key_value: voiceId });
-    }
-  });
+  document
+    .getElementById("btn-save-voice-id")
+    ?.addEventListener("click", async () => {
+      const voiceId = (
+        document.getElementById("input-fish-voice-id") as HTMLInputElement
+      ).value.trim();
+      if (voiceId) {
+        await apiPost("/api/settings/keys", {
+          key_name: "FISH_VOICE_ID",
+          key_value: voiceId,
+        });
+      }
+    });
 
   // Test Anthropic
-  document.getElementById("btn-test-anthropic")?.addEventListener("click", async () => {
-    setDotStatus("status-anthropic", "yellow");
-    const key = (document.getElementById("input-anthropic-key") as HTMLInputElement).value.trim();
-    try {
-      const result = await apiPost<{ valid: boolean; error?: string }>("/api/settings/test-anthropic", { key_value: key || undefined });
-      setDotStatus("status-anthropic", result.valid ? "green" : "red");
-    } catch {
-      setDotStatus("status-anthropic", "red");
-    }
-  });
+  document
+    .getElementById("btn-test-anthropic")
+    ?.addEventListener("click", async () => {
+      setDotStatus("status-anthropic", "yellow");
+      const key = (
+        document.getElementById("input-anthropic-key") as HTMLInputElement
+      ).value.trim();
+      try {
+        const result = await apiPost<{ valid: boolean; error?: string }>(
+          "/api/settings/test-anthropic",
+          { key_value: key || undefined },
+        );
+        setDotStatus("status-anthropic", result.valid ? "green" : "red");
+      } catch {
+        setDotStatus("status-anthropic", "red");
+      }
+    });
 
   // Test Fish
-  document.getElementById("btn-test-fish")?.addEventListener("click", async () => {
-    setDotStatus("status-fish", "yellow");
-    const key = (document.getElementById("input-fish-key") as HTMLInputElement).value.trim();
-    try {
-      const result = await apiPost<{ valid: boolean; error?: string }>("/api/settings/test-fish", { key_value: key || undefined });
-      setDotStatus("status-fish", result.valid ? "green" : "red");
-    } catch {
-      setDotStatus("status-fish", "red");
-    }
-  });
+  document
+    .getElementById("btn-test-fish")
+    ?.addEventListener("click", async () => {
+      setDotStatus("status-fish", "yellow");
+      const key = (
+        document.getElementById("input-fish-key") as HTMLInputElement
+      ).value.trim();
+      try {
+        const result = await apiPost<{ valid: boolean; error?: string }>(
+          "/api/settings/test-fish",
+          { key_value: key || undefined },
+        );
+        setDotStatus("status-fish", result.valid ? "green" : "red");
+      } catch {
+        setDotStatus("status-fish", "red");
+      }
+    });
 
   // Save preferences
-  document.getElementById("btn-save-prefs")?.addEventListener("click", async () => {
-    const user_name = (document.getElementById("input-user-name") as HTMLInputElement).value.trim();
-    const honorific = (document.getElementById("input-honorific") as HTMLSelectElement).value;
-    const calendar_accounts = (document.getElementById("input-calendar-accounts") as HTMLTextAreaElement).value.trim();
-    await apiPost("/api/settings/preferences", { user_name, honorific, calendar_accounts });
-    await loadStatus();
-  });
+  document
+    .getElementById("btn-save-prefs")
+    ?.addEventListener("click", async () => {
+      const user_name = (
+        document.getElementById("input-user-name") as HTMLInputElement
+      ).value.trim();
+      const honorific = (
+        document.getElementById("input-honorific") as HTMLSelectElement
+      ).value;
+      const calendar_accounts = (
+        document.getElementById(
+          "input-calendar-accounts",
+        ) as HTMLTextAreaElement
+      ).value.trim();
+      await apiPost("/api/settings/preferences", {
+        user_name,
+        honorific,
+        calendar_accounts,
+      });
+      await loadStatus();
+    });
 
   // Setup next button
-  document.getElementById("btn-setup-next")?.addEventListener("click", advanceSetup);
+  document
+    .getElementById("btn-setup-next")
+    ?.addEventListener("click", advanceSetup);
 }
 
 // ---------------------------------------------------------------------------
@@ -333,7 +407,12 @@ function enterSetupMode() {
 }
 
 function showSetupStep(step: number) {
-  const sections = ["section-api-keys", "section-status", "section-preferences", "section-sysinfo"];
+  const sections = [
+    "section-api-keys",
+    "section-status",
+    "section-preferences",
+    "section-sysinfo",
+  ];
   sections.forEach((id, i) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -364,7 +443,12 @@ async function advanceSetup() {
     if (nav) nav.style.display = "none";
 
     // Show all sections
-    ["section-api-keys", "section-status", "section-preferences", "section-sysinfo"].forEach((id) => {
+    [
+      "section-api-keys",
+      "section-status",
+      "section-preferences",
+      "section-sysinfo",
+    ].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.style.display = "";
     });

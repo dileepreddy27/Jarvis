@@ -8,8 +8,10 @@ Each function returns {"success": bool, "confirmation": str}.
 import asyncio
 import logging
 import os
+import platform
 import re
 import time
+import webbrowser
 from pathlib import Path
 from urllib.parse import quote
 
@@ -117,6 +119,13 @@ async def open_browser(url: str, browser: str = "chrome") -> dict:
     """Open URL in user's browser (Chrome or Firefox)."""
     escaped_url = url.replace('"', '\\"')
 
+    if platform.system() != "Darwin":
+        success = webbrowser.open(url, new=2)
+        return {
+            "success": success,
+            "confirmation": "Pulled that up in your browser, sir." if success else "Your browser ran into a problem, sir.",
+        }
+
     if browser.lower() == "firefox":
         app_name = "Firefox"
         script = (
@@ -152,6 +161,51 @@ async def open_browser(url: str, browser: str = "chrome") -> dict:
 # Keep backward compat
 async def open_chrome(url: str) -> dict:
     return await open_browser(url, "chrome")
+
+
+def _is_map_query(text: str) -> bool:
+    lowered = text.lower()
+    return any(k in lowered for k in [
+        "map", "maps", "directions", "navigate", "route", "how do i get to", "how to get to",
+    ])
+
+
+def _build_maps_url(text: str) -> str:
+    query = text.strip()
+
+    # Directions with origin + destination
+    match = re.search(r"\bfrom\s+(.+?)\s+to\s+(.+)", query, flags=re.IGNORECASE)
+    if match:
+        origin = match.group(1).strip()
+        dest = match.group(2).strip()
+        return (
+            "https://www.google.com/maps/dir/?api=1"
+            f"&origin={quote(origin)}&destination={quote(dest)}"
+        )
+
+    # Directions to destination
+    match = re.search(r"\b(directions|navigate|route|how do i get to|how to get to)\s+(.+)", query, flags=re.IGNORECASE)
+    if match:
+        dest = match.group(2).strip()
+        return "https://www.google.com/maps/dir/?api=1" + f"&destination={quote(dest)}"
+
+    # Map search
+    cleaned = re.sub(r"^(open|show|find)\s+", "", query, flags=re.IGNORECASE)
+    cleaned = re.sub(r"^(google\s+)?maps?\s+(for|of)?\s*", "", cleaned, flags=re.IGNORECASE)
+    cleaned = cleaned.strip()
+    if not cleaned:
+        return "https://www.google.com/maps"
+    return "https://www.google.com/maps/search/?api=1" + f"&query={quote(cleaned)}"
+
+
+def build_browse_url(target: str) -> str:
+    if target.startswith("http://") or target.startswith("https://"):
+        return target
+    if target.split() and "." in target.split()[0]:
+        return target
+    if _is_map_query(target):
+        return _build_maps_url(target)
+    return f"https://www.google.com/search?q={quote(target)}"
 
 
 async def open_claude_in_project(project_dir: str, prompt: str) -> dict:
@@ -350,10 +404,7 @@ async def execute_action(intent: dict, projects: list = None) -> dict:
         return result
 
     elif action == "browse":
-        if target.startswith("http://") or target.startswith("https://"):
-            url = target
-        else:
-            url = f"https://www.google.com/search?q={quote(target)}"
+        url = build_browse_url(target)
 
         # Detect which browser user wants
         target_lower = target.lower()

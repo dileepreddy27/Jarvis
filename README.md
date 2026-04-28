@@ -30,6 +30,7 @@ JARVIS connects to your Apple Calendar, Mail, and Notes. It can browse the web, 
 ## Requirements
 
 - **macOS** (uses AppleScript for Calendar, Mail, Notes integration)
+- **Windows** (limited support; use Google Calendar + Maps instead of Apple apps)
 - **Python 3.11+**
 - **Node.js 18+**
 - **Google Chrome** (required for Web Speech API)
@@ -98,6 +99,26 @@ USER_NAME=Tony
 CALENDAR_ACCOUNTS=you@gmail.com,work@company.com
 ```
 
+### Windows Setup (Google Calendar + Maps)
+
+On Windows, JARVIS uses Google Calendar instead of Apple Calendar and opens Google Maps in the browser.
+
+1. Create a Google Cloud project and enable the **Google Calendar API**.
+2. Create an OAuth **Desktop App** client and copy the Client ID/Secret.
+3. Use OAuth Playground to generate a refresh token for scope:
+   `https://www.googleapis.com/auth/calendar.readonly`
+4. Add these to your `.env`:
+
+```env
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+GOOGLE_REFRESH_TOKEN=your-google-refresh-token
+GOOGLE_CALENDAR_ID=primary
+CALENDAR_PROVIDER=google
+```
+
+Google Maps does **not** require an API key for basic map searches and directions. JARVIS opens maps directly in your browser.
+
 ## Architecture
 
 ```
@@ -112,15 +133,15 @@ Microphone -> Web Speech API -> WebSocket -> FastAPI -> Claude (Haiku) -> Fish A
                                         (Calendar, Mail, Notes, Terminal)
 ```
 
-| Layer | Technology |
-|-------|-----------|
-| Backend | FastAPI + Python (`server.py`, ~2300 lines) |
-| Frontend | Vite + TypeScript + Three.js |
-| Communication | WebSocket (JSON messages + binary audio) |
-| AI (fast) | Claude Haiku -- low-latency voice responses |
-| AI (deep) | Claude Opus -- research and complex tasks |
-| TTS | Fish Audio with JARVIS voice model |
-| System | AppleScript for all macOS integrations |
+| Layer         | Technology                                  |
+| ------------- | ------------------------------------------- |
+| Backend       | FastAPI + Python (`server.py`, ~2300 lines) |
+| Frontend      | Vite + TypeScript + Three.js                |
+| Communication | WebSocket (JSON messages + binary audio)    |
+| AI (fast)     | Claude Haiku -- low-latency voice responses |
+| AI (deep)     | Claude Opus -- research and complex tasks   |
+| TTS           | Fish Audio with JARVIS voice model          |
+| System        | AppleScript for all macOS integrations      |
 
 ## How the Voice Loop Works
 
@@ -137,25 +158,27 @@ Microphone -> Web Speech API -> WebSocket -> FastAPI -> Claude (Haiku) -> Fish A
 
 ## Key Files
 
-| File | Purpose |
-|------|---------|
-| `server.py` | Main server -- WebSocket handler, LLM, action system |
-| `frontend/src/orb.ts` | Three.js particle orb visualization |
-| `frontend/src/voice.ts` | Web Speech API + audio playback |
-| `frontend/src/main.ts` | Frontend state machine |
-| `memory.py` | SQLite memory system with FTS5 full-text search |
-| `calendar_access.py` | Apple Calendar integration via AppleScript |
-| `mail_access.py` | Apple Mail integration (read-only) |
-| `notes_access.py` | Apple Notes integration |
-| `actions.py` | System actions (Terminal, Chrome, Claude Code) |
-| `browser.py` | Playwright web automation |
-| `work_mode.py` | Persistent Claude Code sessions |
-| `planner.py` | Multi-step task planning with smart questions |
+| File                    | Purpose                                              |
+| ----------------------- | ---------------------------------------------------- |
+| `server.py`             | Main server -- WebSocket handler, LLM, action system |
+| `frontend/src/orb.ts`   | Three.js particle orb visualization                  |
+| `frontend/src/voice.ts` | Web Speech API + audio playback                      |
+| `frontend/src/main.ts`  | Frontend state machine                               |
+| `memory.py`             | SQLite memory system with FTS5 full-text search      |
+| `calendar_access.py`    | Apple Calendar integration via AppleScript           |
+| `mail_access.py`        | Apple Mail integration (read-only)                   |
+| `notes_access.py`       | Apple Notes integration                              |
+| `actions.py`            | System actions (Terminal, Chrome, Claude Code)       |
+| `browser.py`            | Playwright web automation                            |
+| `work_mode.py`          | Persistent Claude Code sessions                      |
+| `planner.py`            | Multi-step task planning with smart questions        |
 
 ## Features in Detail
 
 ### Action System
+
 JARVIS uses action tags to trigger real system actions:
+
 - `[ACTION:BUILD]` -- spawns Claude Code to build a project
 - `[ACTION:BROWSE]` -- opens Chrome to a URL or search query
 - `[ACTION:RESEARCH]` -- deep research with Claude Opus, outputs an HTML report
@@ -164,9 +187,11 @@ JARVIS uses action tags to trigger real system actions:
 - `[ACTION:REMEMBER]` -- stores a fact for future context
 
 ### Memory System
+
 JARVIS remembers things you tell it using SQLite with FTS5 full-text search. Preferences, decisions, and facts persist across sessions.
 
 ### Calendar & Mail
+
 All macOS integrations use AppleScript -- no OAuth flows, no token management. Just native system access. Mail is intentionally read-only for safety.
 
 ## Contributing
